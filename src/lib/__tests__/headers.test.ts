@@ -1,9 +1,9 @@
-import { setHeaders } from "../headers";
+import { setSecurityHeaders } from "../headers";
 
-describe("setHeaders", () => {
+describe("setSecurityHeaders", () => {
   it("sets security headers", () => {
     const headers = new Headers();
-    setHeaders(headers);
+    setSecurityHeaders(headers);
 
     expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headers.get("Referrer-Policy")).toBe(
@@ -14,7 +14,7 @@ describe("setHeaders", () => {
 
   it("preserves existing headers", () => {
     const headers = new Headers({ "x-custom": "value" });
-    setHeaders(headers);
+    setSecurityHeaders(headers);
 
     expect(headers.get("x-custom")).toBe("value");
     expect(headers.get("X-Content-Type-Options")).toBe("nosniff");

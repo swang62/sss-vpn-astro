@@ -2,7 +2,11 @@ import type { MiddlewareHandler } from "astro";
 
 import { getUserById } from "@/db/queries";
 import { auth } from "@/lib/auth";
-import { setHeaders } from "@/lib/headers";
+import {
+  CACHE_NO_STORE,
+  CACHE_PUBLIC_PAGE,
+  setSecurityHeaders,
+} from "@/lib/headers";
 
 export const onRequest: MiddlewareHandler = async (ctx, next) => {
   const { pathname } = ctx.url;
@@ -13,7 +17,11 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
   // Bypass unauthenticated routes
   if (!requireAuth) {
     const response = await next();
-    setHeaders(response.headers);
+    if (pathname.startsWith("/api") || pathname.startsWith("/_server")) {
+      response.headers.set("Cache-Control", CACHE_NO_STORE);
+    } else {
+      response.headers.set("Cache-Control", CACHE_PUBLIC_PAGE);
+    }
     return response;
   }
 
@@ -24,21 +32,20 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
 
   if (!session) {
     const response = ctx.redirect("/login");
-    setHeaders(response.headers);
+    setSecurityHeaders(response.headers);
     return response;
   }
 
   if (requireAuthAdmin && session.user.role !== "admin") {
     const response = ctx.redirect("/dashboard");
-    setHeaders(response.headers);
+    setSecurityHeaders(response.headers);
     return response;
   }
 
-  // Store in Astro.locals
   const user = await getUserById(session.user.id);
   if (!user) {
     const response = ctx.redirect("/login");
-    setHeaders(response.headers);
+    setSecurityHeaders(response.headers);
     return response;
   }
 
@@ -47,7 +54,8 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
   ctx.locals.user = user;
 
   const response = await next();
-  setHeaders(response.headers);
+  response.headers.set("Cache-Control", CACHE_PUBLIC_PAGE);
+  setSecurityHeaders(response.headers);
   return response;
 };
 

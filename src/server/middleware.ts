@@ -22,7 +22,7 @@ import {
 } from "@/config/server";
 import { getUserById } from "@/db/queries";
 import { auth } from "@/lib/auth";
-import { setHeaders } from "@/lib/headers";
+import { setSecurityHeaders } from "@/lib/headers";
 import type { Bindings } from "./app";
 import { ALLOWED_METHODS } from "./app";
 
@@ -110,7 +110,7 @@ export function corsMiddleware(): MiddlewareHandler {
 export function securityHeaders(): MiddlewareHandler {
   return createMiddleware(async (c, next) => {
     await next();
-    setHeaders(c.res.headers);
+    setSecurityHeaders(c.res.headers);
   });
 }
 
