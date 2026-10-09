@@ -86,7 +86,7 @@ function getSteps(
                   As a last resort, if all else fails, use the Shadowrocket app.
                   Only downside is that you will need to configure everything
                   yourself. Make sure to import the alternate subscription URL
-                  in step 3.
+                  in step 3 and enable auto-updating in your app.
                   <a
                     href={APP_STORE_SHADOWROCKET}
                     target="_blank"
