@@ -28,8 +28,6 @@ export const MAX_BANDWIDTH = 6000; // GB
 export const MIN_WAIT_TIME = 10; // seconds
 export const TRIAL_TIME = 3; // days
 
-export const FILE_START_COMMAND = "start_vpn.command";
-
 // External URLs
 export const GITHUB_URL = "https://github.com/swang62";
 export const STRIPE_URL = "https://stripe.com/";

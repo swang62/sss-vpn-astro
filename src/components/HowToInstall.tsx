@@ -15,7 +15,6 @@ import {
   APP_STORE_SHADOWROCKET,
   APPLE_SUPPORT_REGION,
   FILE_DOWNLOAD_URL,
-  FILE_START_COMMAND,
   FILE_TYPES,
   PLAY_STORE_HIDDIFY,
 } from "@/config/constants";
@@ -148,27 +147,13 @@ function getSteps(
         <>
           <div>
             Navigate to where you downloaded the file and install it normally
-            (usually by double-clicking).
+            {isMacOS
+              ? " (drag to Applications folder)."
+              : " (usually by double-clicking)."}
             {isMobile &&
               " Allow unknown sources and accept all permissions during installation."}
           </div>
 
-          {isMacOS && (
-            <div className="text-foreground">
-              For macOS, you will need download an extra shortcut file{" "}
-              <a
-                href={`${FILE_DOWNLOAD_URL}${FILE_START_COMMAND}`}
-                className="text-primary-link underline"
-              >
-                here
-              </a>
-              . Save this file to your desktop and open up the Terminal app.
-              Type <b>sudo chmod +x ~/Desktop/{FILE_START_COMMAND}</b> into the
-              terminal and hit enter. Enter your password (it will be invisible)
-              and hit enter. From now on, only use the desktop shortcut to
-              launch the app.
-            </div>
-          )}
           {isWindows && (
             <div className="text-foreground">
               If you get a warning when opening, click on More Info &gt; Run
@@ -191,8 +176,6 @@ function getSteps(
               Open up the app using the desktop shortcut (or launch as
               administrator),
             </>
-          ) : isMacOS ? (
-            <>Open up the app by clicking the {FILE_START_COMMAND} file,</>
           ) : (
             <>Open up the app,</>
           )}{" "}

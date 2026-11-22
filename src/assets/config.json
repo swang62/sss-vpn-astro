@@ -1,8 +1,9 @@
 {
   "region": "cn",
-  "balancer-strategy": "round-robin",
-  "block-ads": false,
+  "balancer-strategy": "sticky-sessions",
+  "default-proxy": "balance",
   "use-xray-core-when-possible": false,
+  "use-system-tls-engine": true,
   "execute-config-as-is": false,
   "log-level": "warn",
   "resolve-destination": false,
@@ -15,46 +16,129 @@
   "tproxy-port": 12335,
   "direct-port": 12337,
   "redirect-port": 12336,
-  "tun-implementation": "gvisor",
+  "enable-mixed-port": true,
+  "enable-tproxy-port": false,
+  "enable-direct-port": false,
+  "enable-redirect-port": false,
+  "tun-implementation": "sing15",
   "mtu": 9000,
   "strict-route": true,
   "connection-test-url": "http://cp.cloudflare.com",
-  "url-test-interval": 300,
+  "ipinfo-url": null,
+  "keep-top": -1,
+  "keep-tags": [],
+  "url-test-interval": 600,
   "enable-clash-api": true,
   "clash-api-port": 16756,
   "enable-tun": true,
   "set-system-proxy": false,
-  "bypass-lan": false,
   "allow-connection-from-lan": false,
+  "lan-sharing-port": 12338,
+  "local-proxy-auth": false,
+  "local-proxy-in-vpn": false,
   "enable-fake-dns": true,
   "independent-dns-cache": true,
-  "rules": [],
+  "route-rule": {
+    "rules": [
+      {
+        "list_order": 0,
+        "enabled": true,
+        "name": "builtin:bypassLan",
+        "outbound": "direct",
+        "ip_cidr": [
+          "10.0.0.0/8",
+          "172.16.0.0/12",
+          "192.168.0.0/16",
+          "127.0.0.0/8",
+          "169.254.0.0/16",
+          "224.0.0.0/4",
+          "0.0.0.0/32",
+          "fc00::/7",
+          "fe80::/10",
+          "::1/128",
+          "ff00::/8",
+          "::/128"
+        ]
+      },
+      {
+        "list_order": 1,
+        "enabled": false,
+        "name": "builtin:systemDirect",
+        "outbound": "direct",
+        "rule_set": [
+          "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-android.srs",
+          "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-googlefcm.srs"
+        ],
+        "domain_suffix": ["android.com", "mtalk.google.com"]
+      },
+      {
+        "list_order": 2,
+        "enabled": false,
+        "name": "builtin:blockAds",
+        "outbound": "block",
+        "rule_set": [
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/block/geosite-category-ads-all.srs",
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/block/geosite-malware.srs",
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/block/geosite-phishing.srs",
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/block/geosite-cryptominers.srs",
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/block/geoip-malware.srs",
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/block/geoip-phishing.srs"
+        ]
+      },
+      {
+        "list_order": 3,
+        "enabled": true,
+        "name": "builtin:bypassRegion",
+        "outbound": "direct",
+        "rule_set": [
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geosite-{region}.srs",
+          "https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set/country/geoip-{region}.srs"
+        ]
+      }
+    ]
+  },
   "tls-tricks": {
     "enable-fragment": true,
-    "fragment-size": "10-200",
+    "fragment-size": "100-200",
     "fragment-sleep": "10-20",
     "mixed-sni-case": false,
     "enable-padding": false,
     "padding-size": "1-1500"
   },
-  "warp": {
-    "enable": false,
-    "mode": "warp_over_proxy",
-    "clean-ip": "auto",
-    "clean-port": 0,
-    "noise": "1-3",
-    "noise-size": "10-30",
-    "noise-delay": "10-30",
-    "noise-mode": "m4"
+  "chain-status": "off",
+  "extra-security": {
+    "mode": "warp_auto",
+    "warp": {
+      "endpoint": "profile",
+      "clean-ip": "",
+      "clean-port": 0,
+      "mtu": 0,
+      "masque": null,
+      "awg": null
+    },
+    "psiphon": {
+      "region": "AUTO",
+      "conduit-pairing-id": ""
+    }
   },
-  "warp2": {
-    "enable": false,
-    "mode": "warp_over_proxy",
-    "clean-ip": "auto",
-    "clean-port": 0,
-    "noise": "1-3",
-    "noise-size": "10-30",
-    "noise-delay": "10-30",
-    "noise-mode": "m4"
+  "unblocker": {
+    "mode": "psiphon",
+    "warp": {
+      "endpoint": "scan",
+      "clean-ip": "",
+      "clean-port": 0,
+      "mtu": 0,
+      "scanner": null,
+      "masque": null,
+      "awg": null,
+      "noise": "",
+      "noise-size": "",
+      "noise-delay": "",
+      "noise-mode": ""
+    },
+    "psiphon": {
+      "region": "AUTO",
+      "conduit-pairing-id": ""
+    }
   }
 }
