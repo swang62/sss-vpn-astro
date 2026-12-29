@@ -1,36 +1,48 @@
 import { captureException } from "@sentry/astro";
-import { Copy } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 
-import { Button } from "@/components/ui/button";
+import SubscriptionLink from "@/components/SubscriptionLink";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { fetchUser } from "@/lib/api-clients";
-import { copyToClipboard, getHiddifyLinks } from "@/lib/utils";
+import { getHiddifyLinks } from "@/lib/utils";
 
-function AccountLinks() {
+function SubscriptionQrCode({ url }: { url: string }) {
   const [qrcode, setQrcode] = useState<string>();
-  const { data } = useSWR("fetchUser", fetchUser, {
-    refreshInterval: (data) => (!data?.user?.profile?.hiddifyId ? 2000 : 0),
-  });
-  const user = data?.user;
-  const profile = user?.profile;
-  const url = profile
-    ? getHiddifyLinks(user.email, profile.hiddifyId)
-    : "Loading...";
 
   useEffect(() => {
-    if (!profile) return;
-
     QRCode.toDataURL(url)
       .then(setQrcode)
       .catch((error) => {
         captureException(error);
         setQrcode("");
       });
-  }, [profile?.hiddifyId]);
+  }, [url]);
+
+  if (qrcode === "") return <p>QR code unavailable. Copy the link above.</p>;
+
+  return qrcode ? (
+    <img
+      src={qrcode}
+      width={160}
+      height={160}
+      alt="Subscription QR code"
+      className="self-center rounded-lg border border-border"
+    />
+  ) : (
+    <div className="h-40 w-40 animate-pulse self-center rounded-lg bg-muted" />
+  );
+}
+
+function AccountLinks() {
+  const { data } = useSWR("fetchUser", fetchUser, {
+    refreshInterval: (data) => (!data?.user?.profile?.hiddifyId ? 2000 : 0),
+  });
+  const user = data?.user;
+  const url = user?.profile?.hiddifyId
+    ? getHiddifyLinks(user.email, user.profile.hiddifyId)
+    : undefined;
 
   return (
     <Card x-chunk="Plan links">
@@ -44,45 +56,19 @@ function AccountLinks() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Your unique subscription link for setting up new devices in{" "}
+          Select your client, then copy the link or scan the QR code.{" "}
           <a
             href="/dashboard/install"
             className="font-medium text-primary-link underline underline-offset-2"
           >
-            Hiddify
+            Installation guide
           </a>
-          . You can also scan the QR code on mobile devices.
         </p>
 
-        <div className="flex items-center gap-2">
-          <Input
-            defaultValue={url}
-            readOnly
-            className="bg-muted/40 text-muted-foreground text-xs opacity-80"
-          />
-          <Button
-            size="sm"
-            onClick={() => copyToClipboard(url)}
-            className="shrink-0 gap-1.5"
-          >
-            <Copy className="size-3.5" />
-            Copy
-          </Button>
-        </div>
-        <div className="flex justify-center">
-          {qrcode ? (
-            <img
-              src={qrcode}
-              width={160}
-              height={160}
-              alt="QR Code"
-              className="rounded-lg border border-border"
-              loading="lazy"
-            />
-          ) : (
-            <div className="h-40 w-40 animate-pulse rounded-lg bg-muted" />
-          )}
-        </div>
+        <SubscriptionLink
+          setupLink={url}
+          renderQrCode={(link) => <SubscriptionQrCode key={link} url={link} />}
+        />
       </CardContent>
     </Card>
   );

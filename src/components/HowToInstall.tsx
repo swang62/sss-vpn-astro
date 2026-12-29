@@ -1,5 +1,4 @@
-import { Copy, EllipsisVertical, PartyPopper, Settings } from "lucide-react";
-import { useState } from "react";
+import { EllipsisVertical, PartyPopper, Settings } from "lucide-react";
 import useSWR from "swr";
 import addProfile from "@/assets/setup/add-profile.png";
 import connected from "@/assets/setup/connected.png";
@@ -7,9 +6,10 @@ import settingsConfig from "@/assets/setup/settings-config.png";
 import shadowrocketIcon from "@/assets/setup/shadowrocket.png";
 import startScreen from "@/assets/setup/start-screen.png";
 import welcomeScreen from "@/assets/setup/welcome-screen.png";
+import CopyField from "@/components/CopyField";
+import SubscriptionLink from "@/components/SubscriptionLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   APP_STORE_HIDDIFY,
@@ -21,53 +21,9 @@ import {
 } from "@/config/constants";
 import type { Platform } from "@/config/types";
 import { fetchUser } from "@/lib/api-clients";
-import { copyToClipboard, getHiddifyLinks } from "@/lib/utils";
+import { getHiddifyLinks } from "@/lib/utils";
 import type { StepProps } from "./Step";
 import Step from "./Step";
-
-const clients = [
-  { label: "Hiddify", path: "/#" },
-  { label: "ShadowRocket/V2Ray", path: "/sub64/#" },
-  { label: "Xray", path: "/xray/#" },
-  { label: "Clash Meta", path: "/clashmeta/#" },
-];
-
-function SubscriptionLink({ setupLink }: { setupLink?: string }) {
-  const [selected, setSelected] = useState(clients[0]);
-  const link = setupLink?.replace("/#", selected.path);
-
-  return (
-    <>
-      <div className="flex items-center gap-2">
-        <Input
-          value={link || "Loading..."}
-          aria-label={`${selected.label} subscription link`}
-          readOnly
-          className="bg-muted text-muted-foreground opacity-80"
-        />
-        <Button disabled={!link} onClick={() => link && copyToClipboard(link)}>
-          <Copy className="size-4" />
-          Copy
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {clients.map((client) => (
-          <Button
-            key={client.label}
-            type="button"
-            size="sm"
-            variant={selected === client ? "default" : "outline"}
-            aria-pressed={selected === client}
-            onClick={() => setSelected(client)}
-            className="px-2 text-xs"
-          >
-            {client.label}
-          </Button>
-        ))}
-      </div>
-    </>
-  );
-}
 
 function getSteps(
   downloadFile: string,
@@ -294,17 +250,7 @@ function getSteps(
       content: (
         <>
           <div>Next, copy the settings below:</div>
-          <div className="flex items-center gap-2">
-            <Input
-              defaultValue={config}
-              readOnly
-              className="bg-muted text-muted-foreground opacity-80"
-            />
-            <Button onClick={() => copyToClipboard(config)}>
-              <Copy className="size-4" />
-              Copy
-            </Button>
-          </div>
+          <CopyField value={config} label="Hiddify settings" />
           <div>
             Find and click the
             <Badge

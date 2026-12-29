@@ -108,8 +108,18 @@ export function getHiddifyLinks(email: string, id: string) {
   return `${HIDDIFY_SERVERS.setupLink}/${id}/#${email}`;
 }
 
-export async function copyToClipboard(text: string) {
-  await navigator?.clipboard.writeText(text);
+export async function copyToClipboard(
+  text: string,
+  input: HTMLInputElement | null
+) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    input?.focus();
+    input?.select();
+    toast.error("Clipboard access blocked. Copy the selected text manually.");
+    return;
+  }
   toast.success("Copied to clipboard!");
 }
 
