@@ -117,6 +117,26 @@ const NOT_FOUND_CONTROLS: ControlExpectation = {
   button: [],
 };
 
+const ERROR_500_CONTROLS: ControlExpectation = {
+  link: ["Woops! Time to fix the toaster..."],
+  button: [],
+};
+
+const HOME_ANCHORS = [
+  { hash: "about", heading: "Why I built this site", link: "About" },
+  {
+    hash: "features",
+    heading: "What makes this VPN unique?",
+    link: "Features",
+  },
+  { hash: "pricing", heading: "Simple pricing", link: "Pricing" },
+  {
+    hash: "faqs",
+    heading: /Frequently Asked\s+Questions/,
+    link: "FAQs",
+  },
+] as const;
+
 const PRIVACY_CONTROLS: ControlExpectation = {
   link: [
     "logo SSS-VPN",
@@ -164,6 +184,36 @@ async function expectPasswordToggle(page: Page, inputLabel: string) {
   await expect(
     wrapper.getByRole("button", { name: "Show password", exact: true })
   ).toBeVisible();
+}
+
+async function expectThemeToggleFlips(page: Page) {
+  const html = page.locator("html");
+  const initiallyDark = await html.evaluate((element) =>
+    element.classList.contains("dark")
+  );
+  await page.getByRole("button", { name: "Toggle theme", exact: true }).click();
+  await expect
+    .poll(() => html.evaluate((element) => element.classList.contains("dark")))
+    .toBe(!initiallyDark);
+}
+
+async function clickHomeAnchor(
+  page: Page,
+  anchor: (typeof HOME_ANCHORS)[number]
+) {
+  await page.getByRole("link", { name: anchor.link, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/#${anchor.hash}$`));
+  await expect(
+    page.getByRole("heading", { name: anchor.heading })
+  ).toBeInViewport();
+}
+
+async function clickLogoAndExpectHome(page: Page) {
+  await page.getByRole("link", { name: "logo SSS-VPN", exact: true }).click();
+  await expect(page).toHaveURL(/\/#top$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeInViewport();
 }
 
 async function stubMemberDashboard(
@@ -232,18 +282,10 @@ test("guest homepage inventories controls, anchors, FAQ and theme toggle", async
     );
   }
 
-  const anchors = [
-    ["About", "about"],
-    ["Features", "features"],
-    ["Pricing", "pricing"],
-    ["FAQs", "faqs"],
-  ];
-  for (const [name, hash] of anchors) {
-    await page.getByRole("link", { name, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/#${hash}$`));
+  for (const anchor of HOME_ANCHORS) {
+    await clickHomeAnchor(page, anchor);
   }
-  await page.getByRole("link", { name: "logo SSS-VPN", exact: true }).click();
-  await expect(page).toHaveURL(/\/#top$/);
+  await clickLogoAndExpectHome(page);
 
   const faqs = [
     {
@@ -281,14 +323,7 @@ test("guest homepage inventories controls, anchors, FAQ and theme toggle", async
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
   }
 
-  const html = page.locator("html");
-  const initiallyDark = await html.evaluate((element) =>
-    element.classList.contains("dark")
-  );
-  await page.getByRole("button", { name: "Toggle theme", exact: true }).click();
-  await expect
-    .poll(() => html.evaluate((element) => element.classList.contains("dark")))
-    .toBe(!initiallyDark);
+  await expectThemeToggleFlips(page);
 
   await page.getByRole("link", { name: "Privacy Policy", exact: true }).click();
   await expect(page).toHaveURL(/\/privacy$/);
@@ -299,6 +334,58 @@ test("guest homepage inventories controls, anchors, FAQ and theme toggle", async
   await expect(
     page.getByRole("link", { name: "Stripe", exact: true })
   ).toHaveAttribute("href", STRIPE_URL);
+
+  health.assertClean();
+});
+
+test("privacy page exercises local navigation, theme and external destinations", async ({
+  page,
+}) => {
+  const health = trackPageHealth(page);
+
+  await page.goto("/privacy");
+  await expect(page).toHaveTitle(/Privacy/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Terms & Conditions", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText(/do not torrent anything illegal/)).toBeVisible();
+  await expectControlInventory(page, PRIVACY_CONTROLS);
+  await expect(
+    page.getByRole("link", { name: "Stripe", exact: true })
+  ).toHaveAttribute("href", STRIPE_URL);
+  await expect(
+    page.getByRole("link", { name: "Me", exact: true })
+  ).toHaveAttribute("href", GITHUB_URL);
+
+  await expectThemeToggleFlips(page);
+
+  await page.getByRole("link", { name: "Privacy Policy", exact: true }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy", exact: true })
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("heading", { name: "Log in", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/privacy");
+  await page.getByRole("button", { name: "Get started", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(
+    page.getByRole("heading", { name: "Create an account", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/privacy");
+  for (const anchor of HOME_ANCHORS) {
+    await clickHomeAnchor(page, anchor);
+  }
+  await clickLogoAndExpectHome(page);
 
   health.assertClean();
 });
@@ -359,6 +446,7 @@ test("member login validates, signs in and logs out", async ({
 }) => {
   const health = trackPageHealth(page);
   await stubMemberDashboard(page, member);
+  await stubTurnstile(page);
 
   let signInRequests = 0;
   page.on("request", (request) => {
@@ -368,6 +456,43 @@ test("member login validates, signs in and logs out", async ({
   await page.goto("/login");
   await expectControlInventory(page, LOGIN_CONTROLS);
   await expectPasswordToggle(page, "Password");
+  await expectThemeToggleFlips(page);
+
+  await page.getByRole("link", { name: "Forgot?", exact: true }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+  await expect(
+    page.getByRole("heading", { name: "Forgot password?", exact: true })
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to login", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("heading", { name: "Log in", exact: true })
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Sign up", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(
+    page.getByRole("heading", { name: "Create an account", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Back home", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
+
+  await page.goto("/login");
+  await page
+    .getByRole("link", { name: "ENCRYPTED NO-LOGS GLOBAL", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/login");
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByText("Invalid input", { exact: true })).toBeVisible();
   expect(signInRequests).toBe(0);
@@ -382,6 +507,11 @@ test("member login validates, signs in and logs out", async ({
     name: `${memberLetter(member.name)} Toggle user menu`,
     exact: true,
   });
+  await avatar.click();
+  await expect(page.getByText(member.email, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.goto("/");
   await avatar.click();
   await expect(page.getByText(member.email, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Log out", exact: true }).click();
@@ -439,7 +569,25 @@ test("signup validates fields and sends a verification email", async ({
   await expectControlInventory(page, SIGNUP_CONTROLS);
   await expectPasswordToggle(page, "Password");
   await expectPasswordToggle(page, "Confirm Password");
+  await expectThemeToggleFlips(page);
 
+  await page
+    .getByRole("link", { name: "ENCRYPTED NO-LOGS GLOBAL", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/signup");
+  await page.getByRole("link", { name: "Back home", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
+
+  await page.goto("/signup");
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "provider", exact: true }).click();
   await expect(page.getByText("qq.com", { exact: true })).toBeVisible();
   await expect(page.getByText("icloud.com", { exact: true })).toBeVisible();
@@ -488,6 +636,9 @@ test("signup validates fields and sends a verification email", async ({
 
   await page.getByRole("link", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("heading", { name: "Log in", exact: true })
+  ).toBeVisible();
 
   health.assertClean();
 });
@@ -512,6 +663,34 @@ test("forgot password validates, checks the account and requests reset", async (
     page.getByRole("heading", { name: "Forgot password?", exact: true })
   ).toBeVisible();
   await expectControlInventory(page, FORGOT_CONTROLS);
+  await expectThemeToggleFlips(page);
+
+  await page.getByRole("link", { name: "Back to login", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("heading", { name: "Log in", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/forgot-password");
+  await page.getByRole("link", { name: "Back home", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
+
+  await page.goto("/forgot-password");
+  await page
+    .getByRole("link", { name: "ENCRYPTED NO-LOGS GLOBAL", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/forgot-password");
+  await expect(
+    page.getByRole("heading", { name: "Forgot password?", exact: true })
+  ).toBeVisible();
 
   const email = page.getByLabel("Email address", { exact: true });
   const submit = page.getByRole("button", {
@@ -605,6 +784,27 @@ test("valid reset form validates, submits and redirects to login", async ({
   await expectControlInventory(page, RESET_CONTROLS);
   await expectPasswordToggle(page, "Password");
   await expectPasswordToggle(page, "Confirm Password");
+  await expectThemeToggleFlips(page);
+
+  await page
+    .getByRole("link", { name: "ENCRYPTED NO-LOGS GLOBAL", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy Policy", exact: true })
+  ).toBeVisible();
+
+  await page.goto(`/reset-password?token=${resetToken}`);
+  await page.getByRole("link", { name: "Back home", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
+
+  await page.goto(`/reset-password?token=${resetToken}`);
+  await expect(
+    page.getByRole("heading", { name: "Reset password", exact: true })
+  ).toBeVisible();
 
   const password = page.getByLabel("Password", { exact: true });
   const confirm = page.getByLabel("Confirm Password", { exact: true });
@@ -653,13 +853,46 @@ test("missing page shows the 404 screen and returns home", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await expect(page).toHaveTitle(/Not Found/);
   await expectControlInventory(page, NOT_FOUND_CONTROLS);
+  const homeLink = page.locator("main a");
+  await expect(homeLink).toBeVisible();
+  await expect(homeLink.locator("svg")).toBeVisible();
 
-  await page.locator("main a").click();
+  await homeLink.click();
   await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
 
   health.assertClean({
     allowHttpErrors: [/\/this-page-does-not-exist/],
   });
+});
+
+test("server error page shows the 500 screen and returns home", async ({
+  page,
+}) => {
+  const health = trackPageHealth(page);
+
+  const response = await page.goto("/500.html");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(/Oh No!/);
+  await expectControlInventory(page, ERROR_500_CONTROLS);
+  await expect(
+    page.getByRole("heading", {
+      name: "Woops! Time to fix the toaster...",
+      exact: true,
+    })
+  ).toBeVisible();
+  const homeLink = page.locator("main a");
+  await expect(homeLink.locator("svg")).toBeVisible();
+
+  await homeLink.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
+
+  health.assertClean();
 });
 
 test("signed-in member sees avatar menu destinations on the homepage", async ({
@@ -668,6 +901,7 @@ test("signed-in member sees avatar menu destinations on the homepage", async ({
 }) => {
   const page = memberPage;
   const health = trackPageHealth(page);
+  await stubMemberDashboard(page, member);
 
   await page.goto("/");
   const avatar = page.getByRole("button", {
@@ -705,6 +939,42 @@ test("signed-in member sees avatar menu destinations on the homepage", async ({
   await expect(
     page.getByRole("button", { name: "Log out", exact: true })
   ).toHaveCount(0);
+
+  const destinations = [
+    {
+      content: "Data usage",
+      heading: "Dashboard",
+      link: "Dashboard",
+      url: /\/dashboard$/,
+    },
+    {
+      content: "Plan details",
+      heading: "My account",
+      link: "My account",
+      url: /\/dashboard\/account$/,
+    },
+    {
+      content: "Personal info",
+      heading: "Settings",
+      link: "Settings",
+      url: /\/dashboard\/settings$/,
+    },
+  ];
+  for (const destination of destinations) {
+    await page.goto("/");
+    await expect(avatar).toBeVisible();
+    await avatar.click();
+    await page
+      .getByRole("link", { name: destination.link, exact: true })
+      .click();
+    await expect(page).toHaveURL(destination.url);
+    await expect(
+      page.getByRole("heading", { name: destination.heading, exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText(destination.content, { exact: true })
+    ).toBeVisible();
+  }
 
   health.assertClean();
 });
