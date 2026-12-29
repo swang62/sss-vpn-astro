@@ -1,11 +1,15 @@
+import fs from "node:fs";
 import path from "node:path";
-import { config } from "dotenv";
-import { loadEnv } from "vite";
-import { defineConfig } from "vitest/config";
+import { parse } from "dotenv";
+import { configDefaults, defineConfig } from "vitest/config";
+
+const testEnv = parse(
+  fs.readFileSync(path.resolve(__dirname, ".env.test"), "utf8")
+);
 
 process.env = {
   ...process.env,
-  ...loadEnv(process.env.NODE_ENV || "test", process.cwd(), ""),
+  ...testEnv,
 };
 
 export default defineConfig({
@@ -15,9 +19,8 @@ export default defineConfig({
     },
   },
   test: {
-    env: {
-      ...config({ path: "./.env.test" }).parsed,
-    },
+    env: testEnv,
+    exclude: [...configDefaults.exclude, "e2e/**", "playwright.config.ts"],
     fileParallelism: false,
     globals: true,
     globalSetup: ["./vitest.setup.ts"],

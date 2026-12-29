@@ -2,9 +2,6 @@ name: Build & Test & Lint
 
 on: [push]
 
-env:
-  BETTER_AUTH_SECRET: 1234567890
-
 jobs:
   main:
     runs-on: ubuntu-latest
@@ -23,6 +20,8 @@ jobs:
       - name: Format & Lint
         run: pnpm check && pnpm lint
       - name: Build
-        run: pnpm build
+        run: pnpm build:e2e
       - name: Test
         run: pnpm test:all
+      - name: E2E
+        run: pnpm exec playwright test --project=chrome
