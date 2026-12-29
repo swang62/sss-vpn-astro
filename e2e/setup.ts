@@ -83,6 +83,10 @@ async function stopProcess(child: ChildProcess) {
   return child.exitCode !== null || child.signalCode !== null;
 }
 
+function shellQuote(value: string) {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
 function writeRuntimeBootstrapConfig(runDir: string, repoRoot: string) {
   fs.writeFileSync(
     path.join(runDir, "package.json"),
@@ -111,6 +115,36 @@ export default defineConfig({
 });
 `
   );
+}
+
+function writePnpmShim(runDir: string, repoRoot: string) {
+  const drizzleBin = path.join(
+    repoRoot,
+    "node_modules",
+    "drizzle-kit",
+    "bin.cjs"
+  );
+  if (!fs.existsSync(drizzleBin)) {
+    throw new Error(`Missing drizzle-kit binary at ${drizzleBin}`);
+  }
+
+  const shimDir = path.join(runDir, "bin");
+  fs.mkdirSync(shimDir, { mode: 0o700, recursive: true });
+  const shimPath = path.join(shimDir, "pnpm");
+  fs.writeFileSync(
+    shimPath,
+    `#!/bin/sh
+set -eu
+if [ "$#" -ne 2 ] || [ "$1" != "drizzle-kit" ] || [ "$2" != "migrate" ]; then
+  echo "E2E pnpm shim refuses unexpected arguments: $*" >&2
+  exit 64
+fi
+exec ${shellQuote(process.execPath)} ${shellQuote(drizzleBin)} migrate
+`,
+    { mode: 0o700 }
+  );
+  fs.chmodSync(shimPath, 0o700);
+  return shimDir;
 }
 
 export default async function globalSetup() {
@@ -186,6 +220,7 @@ export default async function globalSetup() {
 
   try {
     writeRuntimeBootstrapConfig(runDir, repoRoot);
+    const pnpmShimDir = writePnpmShim(runDir, repoRoot);
     stub = await startProviderStub();
     const activeStub = stub;
 
@@ -197,6 +232,7 @@ export default async function globalSetup() {
       RUNNER_TEMP: resolvedTempBase,
       HOME: process.env.HOME ?? "",
       PATH: [
+        pnpmShimDir,
         path.join(repoRoot, "node_modules", ".bin"),
         process.env.PATH ?? "",
       ]
