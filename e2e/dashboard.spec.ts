@@ -14,6 +14,7 @@ import { expect, test } from "./fixtures";
 const UPTIME_STATUS_URL = "https://uptime.stronglybrewed.dev/status/sssvpn";
 const UPTIME_API_BADGE_URL =
   "https://uptime.stronglybrewed.dev/api/badge/8/status";
+const SITE_EMAIL = "hello@sss-vpn.com";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type MemberFixture = { id: string; email: string; name: string };
@@ -389,6 +390,188 @@ test("verified member dashboard shows welcome, usage refresh, status and account
     .getByRole("button", { name: "Manage account", exact: true })
     .click();
   await expect(page).toHaveURL(/\/dashboard\/account$/);
+  await expect(
+    page.getByRole("heading", { name: "My account", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Plan details", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Copy", exact: true })
+  ).toBeEnabled();
+
+  health.assertClean();
+});
+
+test("member dashboard desktop navigation reaches every shared destination", async ({
+  memberPage,
+  member,
+}) => {
+  const page = memberPage;
+  const health = trackPageHealth(page);
+
+  await page.route(
+    (url) => url.pathname === "/api/hiddify/usage",
+    async (route) => {
+      await route.fulfill({ json: usagePayload(member) });
+    }
+  );
+
+  const nav = page.getByRole("navigation");
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true })
+  ).toBeVisible();
+
+  await nav.getByRole("link", { name: "Installation", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Installation", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Select your platform below", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole("tab", { name: /android/i })).toBeVisible();
+
+  await nav.getByRole("link", { name: "Tips & Tricks", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Tips & Tricks", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      level: 2,
+      name: "Selecting proxies",
+      exact: true,
+    })
+  ).toBeVisible();
+
+  await nav.getByRole("link", { name: "Upgrade Plan", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Plans", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Get Basic", exact: true })
+  ).toBeVisible();
+
+  await nav.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Data usage", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "logo SSS-VPN", exact: true }).click();
+  await expect(page).toHaveURL(/\/#top$/);
+  await expect(
+    page.getByRole("heading", { name: /Welcome to Steve's/ })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "CONNECT", exact: true })
+  ).toBeVisible();
+
+  health.assertClean();
+});
+
+test("member dashboard header controls theme and user menu destinations", async ({
+  memberPage,
+  member,
+}) => {
+  const page = memberPage;
+  const health = trackPageHealth(page);
+
+  await page.route(
+    (url) => url.pathname === "/api/hiddify/usage",
+    async (route) => {
+      await route.fulfill({ json: usagePayload(member) });
+    }
+  );
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true })
+  ).toBeVisible();
+
+  const html = page.locator("html");
+  const initiallyDark = await html.evaluate((element) =>
+    element.classList.contains("dark")
+  );
+  await page.getByRole("button", { name: "Toggle theme", exact: true }).click();
+  await expect
+    .poll(() => html.evaluate((element) => element.classList.contains("dark")))
+    .toBe(!initiallyDark);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("theme")))
+    .toBe(!initiallyDark ? "dark" : "light");
+
+  const avatar = page.getByRole("button", {
+    name: /^(?:[A-Z] )?Toggle user menu$/,
+    exact: true,
+  });
+  const menu = page.locator('[data-slot="dropdown-menu-content"]');
+
+  await avatar.click();
+  await expect(menu.getByText(member.email, { exact: true })).toBeVisible();
+  await expect(
+    menu.getByRole("link", { name: "Contact me", exact: true })
+  ).toHaveAttribute("href", `mailto:${SITE_EMAIL}`);
+
+  await menu.getByRole("link", { name: "My account", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "My account", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Plan details", { exact: true })).toBeVisible();
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true })
+  ).toBeVisible();
+  await avatar.click();
+  await menu.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Settings", exact: true })
+  ).toBeVisible();
+  await expect(page.getByLabel("Nickname", { exact: true })).toBeVisible();
+
+  await page.goto("/dashboard/settings");
+  await expect(
+    page.getByRole("heading", { name: "Settings", exact: true })
+  ).toBeVisible();
+  await avatar.click();
+  await menu.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Data usage", { exact: true })).toBeVisible();
+
+  health.assertClean();
+});
+
+test("member dashboard welcome link opens the installation guide", async ({
+  memberPage,
+  member,
+}) => {
+  const page = memberPage;
+  const health = trackPageHealth(page);
+
+  await page.route(
+    (url) => url.pathname === "/api/hiddify/usage",
+    async (route) => {
+      await route.fulfill({ json: usagePayload(member) });
+    }
+  );
+
+  await page.goto("/dashboard");
+  await expect(
+    page.getByText(/Looks like it's your first time here/)
+  ).toBeVisible();
+
+  await page
+    .getByRole("link", { name: "installation guide", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Installation", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Select your platform below", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole("tab", { name: /android/i })).toBeVisible();
 
   health.assertClean();
 });
@@ -473,9 +656,24 @@ test("member tips page exposes guide links and table of contents", async ({
     page.getByRole("link", { name: "here", exact: true })
   ).toHaveAttribute("href", UPTIME_STATUS_URL);
 
-  await page.getByRole("link", { name: "DNS settings", exact: true }).click();
-  await expect(page).toHaveURL(/#options$/);
-  await expect(page.locator("#options")).toBeVisible();
+  for (const section of [
+    { hash: "proxies", link: "Selecting proxies" },
+    { hash: "options", link: "DNS settings" },
+    { hash: "updates", link: "Updates" },
+    { hash: "mobile", link: "Mobile tips" },
+  ]) {
+    await page.getByRole("link", { name: section.link, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#${section.hash}$`));
+    const anchor = page.locator(`#${section.hash}`);
+    await expect(anchor).toBeInViewport();
+    const heading = anchor.getByRole("heading", {
+      level: 2,
+      name: section.link,
+      exact: true,
+    });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeInViewport();
+  }
 
   health.assertClean();
 });
@@ -514,6 +712,10 @@ test("member pricing toggles billing and starts checkout", async ({
   await expect(page.getByText("/month", { exact: true })).toHaveCount(3);
   await page.getByRole("button", { name: "1 Month", exact: true }).click();
   await expect(page.getByText("/month", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Subscription", exact: true }).click();
+  await expect(page.getByText("/month", { exact: true })).toHaveCount(3);
+  await page.getByRole("button", { name: "1 Month", exact: true }).click();
+  await expect(page.getByText("/month", { exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Get Pro", exact: true }).click();
   await page.waitForURL("https://checkout.stripe.com/test");
@@ -529,6 +731,7 @@ test("member pricing toggles billing and starts checkout", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Get Basic", exact: true }).click();
   await page.waitForURL("https://checkout.stripe.com/test");
+  await expect(page).toHaveTitle("Stripe Checkout Mock");
   expect(checkoutBodies[1]).toEqual({ monthly: true, plan: "basic" });
 
   health.assertClean();
