@@ -202,6 +202,43 @@ test("member account shows trial plan details and opens the portal", async ({
   health.assertClean();
 });
 
+test("member account local links navigate to pricing and installation", async ({
+  memberPage,
+}) => {
+  const page = memberPage;
+  const health = trackPageHealth(page);
+
+  await page.goto("/dashboard/account");
+  await expect(
+    page.getByRole("heading", { name: "My account", exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Plan details", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Upgrade", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Plans", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Get Basic", exact: true })
+  ).toBeVisible();
+
+  await page.goto("/dashboard/account");
+  await expect(
+    page.getByRole("heading", { name: "My account", exact: true })
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Installation guide", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Installation", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Select your platform below", { exact: true })
+  ).toBeVisible();
+
+  health.assertClean();
+});
+
 test("member account shows empty plan state and disabled subscription controls", async ({
   memberPage,
   member,
