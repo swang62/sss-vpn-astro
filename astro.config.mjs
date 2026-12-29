@@ -82,7 +82,7 @@ export default defineConfig({
     },
     plugins: [tailwindcss({ nesting: true })],
     server: {
-      allowedHosts: [".ngrok-free.dev", "192.168.8.129"],
+      allowedHosts: [".ngrok-free.dev", "192.168.10.129"],
     },
     sourcemap: process.env.NODE_ENV !== "production",
   },

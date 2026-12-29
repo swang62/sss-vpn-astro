@@ -99,7 +99,7 @@ export const auth = betterAuth({
   trustedOrigins: [
     "localhost",
     "127.0.0.1",
-    "192.168.8.129",
+    "http://192.168.10.129:4321",
     "sssvpn.macsteve.lan",
   ],
   user: {

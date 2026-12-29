@@ -136,6 +136,9 @@
     "psiphon": {
       "region": "AUTO",
       "conduit-pairing-id": ""
+    },
+    "profile": {
+      "id": "773be8ed-9a3c-407b-9b32-b0a268ede6f8"
     }
   },
   "unblocker": {
@@ -156,6 +159,9 @@
     "psiphon": {
       "region": "AUTO",
       "conduit-pairing-id": ""
+    },
+    "profile": {
+      "id": "773be8ed-9a3c-407b-9b32-b0a268ede6f8"
     }
   }
 }
