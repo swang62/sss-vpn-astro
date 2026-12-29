@@ -194,6 +194,7 @@ export default async function globalSetup() {
       E2E_PROVIDER_STUB_URL: activeStub.url,
       E2E_RESET_TOKEN: resetToken,
       E2E_RUNTIME_DIR: runDir,
+      RUNNER_TEMP: resolvedTempBase,
       HOME: process.env.HOME ?? "",
       PATH: [
         path.join(repoRoot, "node_modules", ".bin"),
