@@ -3,7 +3,11 @@ import { createRequire } from "node:module";
 import type { Locator, Page } from "@playwright/test";
 
 import { TEST_HIDDIFY_ID_USER } from "../src/__tests__/constants";
-import { trackPageHealth } from "./control-inventory";
+import {
+  type ControlExpectation,
+  expectControlInventory,
+  trackPageHealth,
+} from "./control-inventory";
 import { expect, test } from "./fixtures";
 
 const require = createRequire(import.meta.url);
@@ -32,6 +36,8 @@ if (!setupLinkMatch) {
 const SETUP_LINK = setupLinkMatch[1];
 const FILE_DOWNLOAD_URL = constantString("FILE_DOWNLOAD_URL");
 const APPLE_SUPPORT_REGION = constantString("APPLE_SUPPORT_REGION");
+const APPLE_CONFIGURATOR_URL = constantString("APPLE_CONFIGURATOR_URL");
+const XCODE_URL = constantString("XCODE_URL");
 const APP_STORE_HIDDIFY = constantString("APP_STORE_HIDDIFY");
 const APP_STORE_SHADOWROCKET = constantString("APP_STORE_SHADOWROCKET");
 const PLAY_STORE_HIDDIFY = constantString("PLAY_STORE_HIDDIFY");
@@ -57,6 +63,111 @@ const PLATFORMS = [
   { name: "Mac", tab: /^mac/i, downloadFile: "Hiddify.dmg" },
   { name: "iOS", tab: /ios/i, downloadFile: null },
 ] as const;
+
+type PlatformSpec = (typeof PLATFORMS)[number];
+
+const NAV_LINKS = [
+  "logo SSS-VPN",
+  "Dashboard",
+  "Installation",
+  "Tips & Tricks",
+  "Upgrade Plan",
+];
+
+const USER_MENU_BUTTON = /^(?:[A-Z] )?Toggle user menu$/;
+const DOWNLOAD_FOR_CONTROL = /^Download for\s*(?:Download icon)?$/;
+const APP_STORE_CONTROL = /^US App Store\s*(?:Download icon)?$/;
+const SHADOWROCKET_CONTROL = /^Shadowrocket\s*(?:Download icon)?$/;
+const IPA_DOWNLOAD_CONTROL = /^Download \.ipa\s*(?:Download icon)?$/;
+const MAC_ITUNES_CONTROL = /^MacOS iTunes\s*(?:Download icon)?$/;
+const WINDOWS_ITUNES_CONTROL = /^Windows iTunes\s*(?:Download icon)?$/;
+
+const IOS_GUIDE_CONTROLS: ControlExpectation = {
+  link: [
+    ...NAV_LINKS,
+    "Back",
+    "here",
+    "link",
+    "link",
+    IPA_DOWNLOAD_CONTROL,
+    MAC_ITUNES_CONTROL,
+    WINDOWS_ITUNES_CONTROL,
+  ],
+  button: [
+    "Toggle theme",
+    USER_MENU_BUTTON,
+    IPA_DOWNLOAD_CONTROL,
+    MAC_ITUNES_CONTROL,
+    WINDOWS_ITUNES_CONTROL,
+  ],
+};
+
+function installationControls(platform: PlatformSpec): ControlExpectation {
+  const link: ControlExpectation["link"] = [
+    ...NAV_LINKS,
+    "here",
+    "Tips & Tricks",
+  ];
+  const button: ControlExpectation["button"] = [
+    "Toggle theme",
+    USER_MENU_BUTTON,
+    "Copy",
+    "Copy",
+    "Hiddify",
+    "ShadowRocket/V2Ray",
+    "Xray",
+    "Clash Meta",
+  ];
+
+  if (platform.downloadFile) {
+    link.push(DOWNLOAD_FOR_CONTROL);
+    button.push(DOWNLOAD_FOR_CONTROL);
+  }
+  if (platform.name === "Android") {
+    link.push("here");
+  }
+  if (platform.name === "iOS") {
+    link.push(
+      "instructions here",
+      APP_STORE_CONTROL,
+      "Manual Install Guide",
+      SHADOWROCKET_CONTROL
+    );
+    button.push(
+      APP_STORE_CONTROL,
+      "Manual Install Guide",
+      SHADOWROCKET_CONTROL
+    );
+  }
+
+  return { link, button };
+}
+
+async function selectPlatform(page: Page, platform: PlatformSpec) {
+  const tab = page.getByRole("tab", { name: platform.tab });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+async function expectInstallationInventory(page: Page, platform: PlatformSpec) {
+  await expectControlInventory(page, installationControls(platform));
+  await expect(page.getByRole("tab")).toHaveCount(PLATFORMS.length);
+  for (const candidate of PLATFORMS) {
+    const tab = page.getByRole("tab", { name: candidate.tab });
+    await expect(tab).toBeVisible();
+    await expect(tab).toHaveAttribute(
+      "aria-selected",
+      candidate.name === platform.name ? "true" : "false"
+    );
+  }
+}
+
+async function gotoInstall(page: Page) {
+  await page.goto("/dashboard/install");
+  await expect(
+    page.getByRole("button", { name: USER_MENU_BUTTON, exact: true })
+  ).toBeVisible();
+}
 
 function subscriptionUrl(email: string, suffix: string) {
   return `${SETUP_LINK}/${TEST_HIDDIFY_ID_USER}${suffix}/#${email}`;
@@ -438,5 +549,155 @@ test("account links switch, copy and encode the QR code", async ({
   await page.getByRole("button", { name: "Hiddify", exact: true }).click();
   await expectClientLink(page, "Hiddify", urls.Hiddify);
   await expectQrDecodesTo(page, urls.Hiddify);
+  health.assertClean();
+});
+
+for (const platform of PLATFORMS) {
+  test(`installation ${platform.name} controls are inventoried and local actions work`, async ({
+    memberPage,
+    member,
+  }) => {
+    const page = memberPage;
+    const health = trackPageHealth(page);
+    const urls = expectedSubscriptionUrls(member.email);
+
+    await gotoInstall(page);
+    await selectPlatform(page, platform);
+    await expect(
+      page.getByRole("textbox", {
+        name: "Hiddify subscription link",
+        exact: true,
+      })
+    ).toHaveValue(urls.Hiddify);
+    await expectInstallationInventory(page, platform);
+
+    if (platform.downloadFile) {
+      await expect(
+        page.locator(`a[href="${FILE_DOWNLOAD_URL}${platform.downloadFile}"]`)
+      ).toBeVisible();
+    }
+
+    const settings = field(page, "Hiddify settings");
+    await expect(settings.input).toHaveValue(HIDDIFY_CONFIG);
+    await settings.copy.click();
+    await expectClipboard(page, HIDDIFY_CONFIG);
+
+    for (const client of CLIENTS) {
+      await page
+        .getByRole("button", { name: client.label, exact: true })
+        .click();
+      await expectClientState(page, client.label, urls[client.label]);
+    }
+
+    await page.getByRole("button", { name: "Hiddify", exact: true }).click();
+    await expectClientState(page, "Hiddify", urls.Hiddify);
+    const subscription = field(page, "Hiddify subscription link");
+    await expect(subscription.copy).toBeEnabled();
+    await subscription.copy.click();
+    await expectClipboard(page, urls.Hiddify);
+
+    await page
+      .locator('[x-chunk="Step"]')
+      .last()
+      .getByRole("link", { name: "here", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/dashboard\/pricing$/);
+    await expect(
+      page.getByRole("heading", { name: "Plans", exact: true })
+    ).toBeVisible();
+
+    await gotoInstall(page);
+    await selectPlatform(page, platform);
+    await page
+      .locator('[x-chunk="Step"]')
+      .last()
+      .getByRole("link", { name: "Tips & Tricks", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/dashboard\/tips$/);
+    await expect(
+      page.getByRole("heading", { name: "Tips & Tricks", exact: true })
+    ).toBeVisible();
+
+    if (platform.name === "iOS") {
+      await gotoInstall(page);
+      await selectPlatform(page, platform);
+      await page
+        .getByRole("link", { name: "Manual Install Guide", exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/dashboard\/ios$/);
+      await expect(
+        page.getByRole("heading", {
+          name: "Installing an .ipa on iPhone/iOS",
+          exact: true,
+        })
+      ).toBeVisible();
+    }
+
+    health.assertClean();
+  });
+}
+
+test("iOS manual install guide inventories controls and returns to installation", async ({
+  memberPage,
+}) => {
+  const page = memberPage;
+  const health = trackPageHealth(page);
+
+  await page.goto("/dashboard/ios");
+  await expect(
+    page.getByRole("button", { name: USER_MENU_BUTTON, exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Installing an .ipa on iPhone/iOS",
+      exact: true,
+    })
+  ).toBeVisible();
+  await expectControlInventory(page, IOS_GUIDE_CONTROLS);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+
+  await expect(
+    page.getByRole("link", { name: "Back", exact: true })
+  ).toHaveAttribute("href", "/dashboard/install");
+  await expect(
+    page.getByRole("link", { name: IPA_DOWNLOAD_CONTROL })
+  ).toHaveAttribute("href", `${FILE_DOWNLOAD_URL}Hiddify.ipa`);
+  await expect(
+    page.getByRole("button", { name: IPA_DOWNLOAD_CONTROL })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: MAC_ITUNES_CONTROL })
+  ).toHaveAttribute("href", `${FILE_DOWNLOAD_URL}iTunes.dmg`);
+  await expect(
+    page.getByRole("link", { name: WINDOWS_ITUNES_CONTROL })
+  ).toHaveAttribute("href", `${FILE_DOWNLOAD_URL}iTunes64.exe`);
+  await expect(
+    page.getByRole("button", { name: MAC_ITUNES_CONTROL })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: WINDOWS_ITUNES_CONTROL })
+  ).toBeVisible();
+
+  const appleConfigurator = page.locator(`a[href="${APPLE_CONFIGURATOR_URL}"]`);
+  await expect(appleConfigurator).toHaveText("here");
+  await expect(appleConfigurator).toHaveAttribute("target", "_blank");
+
+  const xcode = page.locator(`a[href="${XCODE_URL}"]`);
+  await expect(xcode).toHaveText("link");
+  await expect(xcode).toHaveAttribute("target", "_blank");
+
+  const legacyItunes = page.locator(
+    `a[href="${FILE_DOWNLOAD_URL}iTunes32.exe"]`
+  );
+  await expect(legacyItunes).toHaveText("link");
+  await expect(legacyItunes).not.toHaveAttribute("target", "_blank");
+
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/install$/);
+  await expect(
+    page.getByRole("heading", { name: "Installation", exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(PLATFORMS.length);
+
   health.assertClean();
 });
