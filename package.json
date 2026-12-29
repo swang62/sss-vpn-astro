@@ -6,6 +6,7 @@
   "scripts": {
     "build": "astro build",
     "build:docker": "pnpm start:docker --build --force-recreate",
+    "build:e2e": "node e2e/runtime/build.mjs",
     "check": "astro check",
     "db:migrate": "drizzle-kit generate && drizzle-kit migrate",
     "db:push": "drizzle-kit push --force",
@@ -90,6 +91,7 @@
     "@biomejs/biome": "^2.5.4",
     "@commitlint/cli": "^21.2.0",
     "@commitlint/config-conventional": "^21.2.0",
+    "@playwright/test": "^1.66.1",
     "@spotlightjs/astro": "^3.2.6",
     "@tailwindcss/vite": "^4.3.2",
     "@types/node": "^26.1.0",
@@ -101,6 +103,7 @@
     "dotenv": "^17.4.2",
     "dotenv-cli": "^11.0.0",
     "husky": "^9.1.7",
+    "jsqr": "^1.4.0",
     "lint-staged": "^17.0.8",
     "prettier": "^3.9.4",
     "prettier-plugin-astro": "^0.14.1",
@@ -117,10 +120,10 @@
     ]
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx,mjs,css}": [
+    "{*,!(e2e)/**/*}.{js,jsx,ts,tsx,mjs,css}": [
       "biome check --write --no-errors-on-unmatched"
     ],
-    "*.astro": [
+    "{*,!(e2e)/**/*}.astro": [
       "prettier --write"
     ]
   }
