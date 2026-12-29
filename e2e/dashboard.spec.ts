@@ -518,22 +518,20 @@ test("member dashboard header controls theme and user menu destinations", async 
   ).toBeVisible();
   await expect(page.getByText("Plan details", { exact: true })).toBeVisible();
 
-  await page.goto("/dashboard");
-  await expect(
-    page.getByRole("heading", { name: "Dashboard", exact: true })
-  ).toBeVisible();
   await avatar.click();
+  await expect(
+    menu.getByRole("link", { name: "Settings", exact: true })
+  ).toBeVisible();
   await menu.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true })
   ).toBeVisible();
   await expect(page.getByLabel("Nickname", { exact: true })).toBeVisible();
 
-  await page.goto("/dashboard/settings");
-  await expect(
-    page.getByRole("heading", { name: "Settings", exact: true })
-  ).toBeVisible();
   await avatar.click();
+  await expect(
+    menu.getByRole("link", { name: "Dashboard", exact: true })
+  ).toBeVisible();
   await menu.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Dashboard", exact: true })
