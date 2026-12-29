@@ -1,12 +1,13 @@
 {
   "region": "cn",
   "balancer-strategy": "sticky-sessions",
-  "default-proxy": "balance",
-  "use-xray-core-when-possible": false,
+  "default-proxy": "lowest",
   "use-system-tls-engine": true,
   "execute-config-as-is": false,
   "log-level": "warn",
-  "resolve-destination": false,
+  "log-level-until": null,
+  "log-level-after": null,
+  "resolve-destination": true,
   "ipv6-mode": "prefer_ipv4",
   "remote-dns-address": "local",
   "remote-dns-domain-strategy": "",
@@ -26,11 +27,15 @@
   "connection-test-url": "http://cp.cloudflare.com",
   "ipinfo-url": null,
   "keep-top": -1,
+  "keep-top-quick": false,
+  "keep-top-countries": [],
+  "keep-top-pinned": [],
   "keep-tags": [],
   "url-test-interval": 600,
   "enable-clash-api": true,
   "clash-api-port": 16756,
   "enable-tun": true,
+  "router-mode": false,
   "set-system-proxy": false,
   "allow-connection-from-lan": false,
   "lan-sharing-port": 12338,
@@ -62,14 +67,26 @@
       },
       {
         "list_order": 1,
-        "enabled": false,
+        "enabled": true,
         "name": "builtin:systemDirect",
         "outbound": "direct",
         "rule_set": [
-          "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-android.srs",
-          "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-googlefcm.srs"
+          "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-microsoft.srs"
         ],
-        "domain_suffix": ["android.com", "mtalk.google.com"]
+        "domain_suffix": [
+          "microsoft.com",
+          "windows.com",
+          "windows.net",
+          "windowsupdate.com",
+          "msftconnecttest.com",
+          "msftncsi.com",
+          "live.com",
+          "office.com",
+          "office.net",
+          "microsoftonline.com",
+          "onedrive.com",
+          "msedge.net"
+        ]
       },
       {
         "list_order": 2,
@@ -99,7 +116,7 @@
   },
   "tls-tricks": {
     "enable-fragment": true,
-    "fragment-size": "100-200",
+    "fragment-size": "10-200",
     "fragment-sleep": "10-20",
     "mixed-sni-case": false,
     "enable-padding": false,

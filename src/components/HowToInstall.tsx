@@ -1,4 +1,4 @@
-import { Copy, EllipsisVertical, PartyPopper, Settings } from "lucide-react";
+import { EllipsisVertical, PartyPopper, Settings } from "lucide-react";
 import useSWR from "swr";
 import addProfile from "@/assets/setup/add-profile.png";
 import connected from "@/assets/setup/connected.png";
@@ -6,9 +6,10 @@ import settingsConfig from "@/assets/setup/settings-config.png";
 import shadowrocketIcon from "@/assets/setup/shadowrocket.png";
 import startScreen from "@/assets/setup/start-screen.png";
 import welcomeScreen from "@/assets/setup/welcome-screen.png";
+import CopyField from "@/components/CopyField";
+import SubscriptionLink from "@/components/SubscriptionLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   APP_STORE_HIDDIFY,
@@ -20,7 +21,7 @@ import {
 } from "@/config/constants";
 import type { Platform } from "@/config/types";
 import { fetchUser } from "@/lib/api-clients";
-import { copyToClipboard, getHiddifyLinks } from "@/lib/utils";
+import { getHiddifyLinks } from "@/lib/utils";
 import type { StepProps } from "./Step";
 import Step from "./Step";
 
@@ -198,42 +199,7 @@ function getSteps(
       content: (
         <>
           <div>First, copy your unique subscription link below:</div>
-          <div className="flex items-center gap-2">
-            <Input
-              defaultValue={setupLink || "Loading..."}
-              readOnly
-              className="bg-muted text-muted-foreground opacity-80"
-            />
-            <Button onClick={() => copyToClipboard(setupLink || "")}>
-              <Copy className="size-4" />
-              Copy
-            </Button>
-          </div>
-          <div className="rounded-lg border border-border/50 bg-muted/30 p-3">
-            <p className="font-mono text-[11px] text-muted-foreground leading-relaxed tracking-wider">
-              For Shadowrocket, V2Ray, or Xray clients, use this link instead:
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              <Input
-                defaultValue={
-                  setupLink?.replace("/#", "/sub/#") || "Loading..."
-                }
-                readOnly
-                className="bg-muted/40 text-muted-foreground text-xs opacity-80"
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  copyToClipboard(setupLink?.replace("/#", "/sub/#") || "")
-                }
-                className="shrink-0 gap-1.5"
-              >
-                <Copy className="size-3.5" />
-                Copy
-              </Button>
-            </div>
-          </div>
+          <SubscriptionLink setupLink={setupLink} />
           <div className="mt-4">
             Go back to the app and click on the
             <Badge
@@ -284,17 +250,7 @@ function getSteps(
       content: (
         <>
           <div>Next, copy the settings below:</div>
-          <div className="flex items-center gap-2">
-            <Input
-              defaultValue={config}
-              readOnly
-              className="bg-muted text-muted-foreground opacity-80"
-            />
-            <Button onClick={() => copyToClipboard(config)}>
-              <Copy className="size-4" />
-              Copy
-            </Button>
-          </div>
+          <CopyField value={config} label="Hiddify settings" />
           <div>
             Find and click the
             <Badge
@@ -388,9 +344,8 @@ function HowToInstall({ config, platform }: Props) {
   });
 
   const user = data?.user;
-  const profile = user?.profile;
-  const setupLink = profile
-    ? getHiddifyLinks(user.email, profile.hiddifyId)
+  const setupLink = user?.profile?.hiddifyId
+    ? getHiddifyLinks(user.email, user.profile.hiddifyId)
     : undefined;
 
   return (
