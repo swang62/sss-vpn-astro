@@ -1,4 +1,5 @@
 import { Copy, EllipsisVertical, PartyPopper, Settings } from "lucide-react";
+import { useState } from "react";
 import useSWR from "swr";
 import addProfile from "@/assets/setup/add-profile.png";
 import connected from "@/assets/setup/connected.png";
@@ -23,6 +24,50 @@ import { fetchUser } from "@/lib/api-clients";
 import { copyToClipboard, getHiddifyLinks } from "@/lib/utils";
 import type { StepProps } from "./Step";
 import Step from "./Step";
+
+const clients = [
+  { label: "Hiddify", path: "/#" },
+  { label: "ShadowRocket/V2Ray", path: "/sub64/#" },
+  { label: "Xray", path: "/xray/#" },
+  { label: "Clash Meta", path: "/clashmeta/#" },
+];
+
+function SubscriptionLink({ setupLink }: { setupLink?: string }) {
+  const [selected, setSelected] = useState(clients[0]);
+  const link = setupLink?.replace("/#", selected.path);
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Input
+          value={link || "Loading..."}
+          aria-label={`${selected.label} subscription link`}
+          readOnly
+          className="bg-muted text-muted-foreground opacity-80"
+        />
+        <Button disabled={!link} onClick={() => link && copyToClipboard(link)}>
+          <Copy className="size-4" />
+          Copy
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {clients.map((client) => (
+          <Button
+            key={client.label}
+            type="button"
+            size="sm"
+            variant={selected === client ? "default" : "outline"}
+            aria-pressed={selected === client}
+            onClick={() => setSelected(client)}
+            className="px-2 text-xs"
+          >
+            {client.label}
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 function getSteps(
   downloadFile: string,
@@ -198,42 +243,7 @@ function getSteps(
       content: (
         <>
           <div>First, copy your unique subscription link below:</div>
-          <div className="flex items-center gap-2">
-            <Input
-              defaultValue={setupLink || "Loading..."}
-              readOnly
-              className="bg-muted text-muted-foreground opacity-80"
-            />
-            <Button onClick={() => copyToClipboard(setupLink || "")}>
-              <Copy className="size-4" />
-              Copy
-            </Button>
-          </div>
-          <div className="rounded-lg border border-border/50 bg-muted/30 p-3">
-            <p className="font-mono text-[11px] text-muted-foreground leading-relaxed tracking-wider">
-              For Shadowrocket, V2Ray, or Xray clients, use this link instead:
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              <Input
-                defaultValue={
-                  setupLink?.replace("/#", "/sub/#") || "Loading..."
-                }
-                readOnly
-                className="bg-muted/40 text-muted-foreground text-xs opacity-80"
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  copyToClipboard(setupLink?.replace("/#", "/sub/#") || "")
-                }
-                className="shrink-0 gap-1.5"
-              >
-                <Copy className="size-3.5" />
-                Copy
-              </Button>
-            </div>
-          </div>
+          <SubscriptionLink setupLink={setupLink} />
           <div className="mt-4">
             Go back to the app and click on the
             <Badge
@@ -388,9 +398,8 @@ function HowToInstall({ config, platform }: Props) {
   });
 
   const user = data?.user;
-  const profile = user?.profile;
-  const setupLink = profile
-    ? getHiddifyLinks(user.email, profile.hiddifyId)
+  const setupLink = user?.profile?.hiddifyId
+    ? getHiddifyLinks(user.email, user.profile.hiddifyId)
     : undefined;
 
   return (
