@@ -41,7 +41,7 @@
   "lan-sharing-port": 12338,
   "local-proxy-auth": false,
   "local-proxy-in-vpn": false,
-  "enable-fake-dns": true,
+  "enable-fake-dns": false,
   "independent-dns-cache": true,
   "route-rule": {
     "rules": [
